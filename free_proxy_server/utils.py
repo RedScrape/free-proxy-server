@@ -4,6 +4,7 @@ import socket
 import requests
 import asyncio
 import aiohttp
+from aiohttp_socks import ProxyConnector
 from typing import List, Optional, Dict, Any
 from urllib.parse import urlparse
 
@@ -74,59 +75,64 @@ class ProxyValidator:
         Returns:
             True if proxy is working, False otherwise
         """
+
+        is_socks = proxy.protocol.lower().startswith('socks')
+
         try:
-            close_session = False
-            if session is None:
-                session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.timeout))
-                close_session = True
-            
-            try:
-                async with session.get(
-                    self.test_url,
-                    proxy=proxy.url,
-                    headers={'User-Agent': 'free-proxy-server/1.0.0'}
-                ) as response:
-                    return response.status == 200
-            finally:
-                if close_session:
-                    await session.close()
-                    
-        except Exception:
+            if is_socks:
+                connector = ProxyConnector.from_url(proxy.url)
+                timeout = aiohttp.ClientTimeout(total=self.timeout)
+                async with aiohttp.ClientSession(connector=connector, timeout=timeout) as socks_session:
+                    async with socks_session.get(
+                        self.test_url, 
+                        headers={'User-Agent': 'free-proxy-server/1.0.0'}
+                    ) as response:
+                        return response.status == 200
+            else:
+                close_session = False
+                if session is None:
+                    session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.timeout))
+                    close_session = True
+
+                try:
+                    async with session.get(
+                        self.test_url,
+                        proxy=proxy.url,
+                        headers={'User-Agent': 'free-proxy-server/1.0.0'}
+                    ) as response:
+                        return response.status == 200
+                finally:
+                    if close_session:
+                        await session.close()
+
+        except Exception as e:
             return False
-    
+
     async def validate_proxies_async(self, 
                                    proxies: List[Proxy], 
                                    max_concurrent: int = 10) -> List[Proxy]:
         """
         Validate a list of proxies asynchronously.
-        
+
         Args:
             proxies: List of Proxy objects to validate
             max_concurrent: Maximum number of concurrent validation requests
-            
+
         Returns:
             List of working Proxy objects
         """
         semaphore = asyncio.Semaphore(max_concurrent)
-        session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.timeout))
-        
-        async def validate_with_semaphore(proxy: Proxy) -> Optional[Proxy]:
-            async with semaphore:
-                is_working = await self.validate_proxy_async(proxy, session)
-                return proxy if is_working else None
-        
-        try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.timeout)) as http_session:
+
+            async def validate_with_semaphore(proxy: Proxy) -> Optional[Proxy]:
+                async with semaphore:
+                    is_working = await self.validate_proxy_async(proxy, http_session)
+                    return proxy if is_working else None
+
             tasks = [validate_with_semaphore(proxy) for proxy in proxies]
             results = await asyncio.gather(*tasks, return_exceptions=True)
-            
-            working_proxies = []
-            for result in results:
-                if isinstance(result, Proxy):
-                    working_proxies.append(result)
-            
-            return working_proxies
-        finally:
-            await session.close()
+
+            return [res for res in results if isinstance(res, Proxy)]
 
 
 class ProxyFormatter:

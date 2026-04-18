@@ -33,6 +33,7 @@ setup(
         "requests>=2.25.0",
         "aiohttp>=3.8.0",
         "pydantic>=1.8.0",
+        "aiohttp-socks>=0.9.0",
     ],
     extras_require={
         "dev": [
