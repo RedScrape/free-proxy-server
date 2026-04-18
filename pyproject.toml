@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "free-proxy-server"
-version = "1.0.0"
+version = "1.0.1"
 description = "A professional Python library for fetching proxy lists from RedScrape API"
 authors = [{name = "RedScrape Team", email = "contact@redscrape.com"}]
 license = "MIT"

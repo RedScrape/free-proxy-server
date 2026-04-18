@@ -5,7 +5,7 @@ with open("README.md", "r", encoding="utf-8") as fh:
 
 setup(
     name="free-proxy-server",
-    version="1.0.0",
+    version="1.0.1",
     author="RedFree Team",
     author_email="contact@redfree.com",
     description="A professional Python library for fetching proxy lists from RedScrape API",
