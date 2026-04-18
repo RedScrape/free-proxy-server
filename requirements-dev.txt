@@ -7,4 +7,5 @@ flake8>=3.9.0
 mypy>=0.910
 requests>=2.25.0
 aiohttp>=3.8.0
+aiohttp-socks>=0.9.0
 pydantic>=1.8.0
